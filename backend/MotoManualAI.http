@@ -19,3 +19,15 @@ Content-Type: application/json
   "bike": "Honda",
   "model": "CB350RS"
 }
+
+###
+
+POST {{MotoManualAI_HostAddress}}/api/manual/embed
+Content-Type: application/json
+
+{
+  "manualFileName": "cb350rs.pdf",
+  "bike": "Honda",
+  "model": "CB350RS",
+  "sampleQuestion": "How do I adjust the chain?"
+}

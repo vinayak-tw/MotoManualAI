@@ -38,10 +38,32 @@ export interface ManualIndexResponse {
   chunks: ManualChunk[];
 }
 
+export interface ManualEmbeddingRequest extends ManualIndexRequest {
+  sampleQuestion: string;
+}
+
+export interface ManualChunkEmbedding extends ManualChunk {
+  vectorDimensions: number;
+  vectorPreview: number[];
+}
+
+export interface ManualEmbeddingResponse {
+  manual: string;
+  bike: string;
+  model: string;
+  embeddingModel: string;
+  sampleQuestion: string;
+  sampleQuestionVectorDimensions: number;
+  sampleQuestionVectorPreview: number[];
+  totalChunks: number;
+  chunks: ManualChunkEmbedding[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class ChatService {
   private readonly chatEndpoint = 'http://localhost:5000/api/chat/ask';
   private readonly manualIndexEndpoint = 'http://localhost:5000/api/manual/index';
+  private readonly manualEmbeddingEndpoint = 'http://localhost:5000/api/manual/embed';
 
   constructor(private readonly http: HttpClient) {}
 
@@ -51,5 +73,9 @@ export class ChatService {
 
   indexManual(request: ManualIndexRequest): Observable<ManualIndexResponse> {
     return this.http.post<ManualIndexResponse>(this.manualIndexEndpoint, request);
+  }
+
+  embedManual(request: ManualEmbeddingRequest): Observable<ManualEmbeddingResponse> {
+    return this.http.post<ManualEmbeddingResponse>(this.manualEmbeddingEndpoint, request);
   }
 }
