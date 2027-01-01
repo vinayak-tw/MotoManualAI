@@ -1,0 +1,31 @@
+# Angular
+node_modules/
+dist/
+.angular/
+ 
+# .NET
+**/bin/
+**/obj/
+.vs/
+ 
+# Local configuration
+.env
+.env.*
+!.env.example
+appsettings.Development.json
+ 
+# Bike manuals
+manuals/*.pdf
+ 
+# Local vector database
+chroma_data/
+ 
+# Ollama models
+ollama_data/
+ 
+# IDE
+.vscode/
+.idea/
+
+# unnecessary files
+implementation_prompt.md

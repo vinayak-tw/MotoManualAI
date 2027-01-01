@@ -1,0 +1,71 @@
+<main class="page">
+  <section class="card" aria-labelledby="page-title">
+    <p class="eyebrow">Your motorcycle manual assistant</p>
+    <h1 id="page-title">MotoManual AI</h1>
+    <p class="intro">Choose your bike and ask a question about it.</p>
+
+    <form (ngSubmit)="askQuestion()">
+      <label for="bike">Bike</label>
+      <select
+        id="bike"
+        name="bike"
+        [(ngModel)]="selectedBike"
+        (ngModelChange)="onBikeChange()"
+      >
+        <option value="">Select a bike</option>
+        @for (bike of bikes; track bike.name) {
+          <option [value]="bike.name">{{ bike.name }}</option>
+        }
+      </select>
+
+      <label for="model">Model</label>
+      <select id="model" name="model" [(ngModel)]="selectedModel">
+        <option value="">Select a model</option>
+        @for (model of availableModels; track model) {
+          <option [value]="model">{{ model }}</option>
+        }
+      </select>
+
+      <label for="question">Question</label>
+      <textarea
+        id="question"
+        name="question"
+        [(ngModel)]="question"
+        placeholder="Ask a question about your bike..."
+        rows="5"
+      ></textarea>
+
+      @if (validationMessage) {
+        <p class="message error" role="alert">{{ validationMessage }}</p>
+      }
+
+      <button type="submit" [disabled]="loading()">
+        {{ loading() ? 'Sending...' : 'Send' }}
+      </button>
+    </form>
+
+    @if (loading()) {
+      <p class="message" role="status">Getting a response...</p>
+    }
+
+    @if (errorMessage()) {
+      <p class="message error" role="alert">{{ errorMessage() }}</p>
+    }
+
+    @if (answer(); as currentAnswer) {
+      <section class="answer" aria-live="polite" aria-labelledby="answer-title">
+        <h2 id="answer-title">Answer</h2>
+        <p>{{ currentAnswer.answer }}</p>
+        @if (currentAnswer.manual) {
+          <p class="source">
+            Manual: {{ currentAnswer.manual }}
+            @if (currentAnswer.pages.length > 0) {
+              · Page{{ currentAnswer.pages.length > 1 ? 's' : '' }}:
+              {{ currentAnswer.pages.join(', ') }}
+            }
+          </p>
+        }
+      </section>
+    }
+  </section>
+</main>

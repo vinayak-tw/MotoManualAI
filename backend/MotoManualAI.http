@@ -1,0 +1,10 @@
+@MotoManualAI_HostAddress = http://localhost:5000
+
+POST {{MotoManualAI_HostAddress}}/api/chat/ask
+Content-Type: application/json
+
+{
+  "bike": "KTM",
+  "model": "Duke 390",
+  "question": "How do I lubricate the chain?"
+}
