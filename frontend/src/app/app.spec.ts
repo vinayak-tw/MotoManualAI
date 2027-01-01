@@ -38,7 +38,7 @@ describe('App', () => {
     expect(app.loading()).toBe(false);
   });
 
-  it('should replace the loading message with the API response', async () => {
+  it('should display the grounded answer and its manual page sources', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.selectedBike = 'Honda';
@@ -50,16 +50,73 @@ describe('App', () => {
     expect(fixture.nativeElement.textContent).toContain('Getting a response...');
 
     httpTestingController.expectOne('http://localhost:5000/api/chat/ask').flush({
-      answer: 'This is a hardcoded response.',
-      manual: null,
-      pages: [],
-      found: false,
+      answer: 'Have the drive chain slack adjusted by your dealer.',
+      manual: 'cb350rs.pdf',
+      pages: [96],
+      found: true,
     });
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('This is a hardcoded response.');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Have the drive chain slack adjusted by your dealer.',
+    );
+    expect(fixture.nativeElement.textContent).toContain('Manual: cb350rs.pdf');
+    expect(fixture.nativeElement.textContent).toContain('Page: 96');
     expect(fixture.nativeElement.textContent).not.toContain('Getting a response...');
+    expect(app.loading()).toBe(false);
+  });
+
+  it('should show the manual fallback when no supporting answer is found', async () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.selectedBike = 'Honda';
+    app.selectedModel = 'CB350RS';
+    app.question = 'What is the best racing helmet?';
+
+    app.askQuestion();
+    httpTestingController.expectOne('http://localhost:5000/api/chat/ask').flush({
+      answer: "I couldn't find this information in the manual. Please write your query to us.",
+      manual: null,
+      pages: [],
+      found: false,
+    });
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(
+      "I couldn't find this information in the manual. Please write your query to us.",
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('Manual:');
+    expect(app.loading()).toBe(false);
+  });
+
+  it('should show an API problem detail when the RAG backend is unavailable', async () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.selectedBike = 'Honda';
+    app.selectedModel = 'CB350RS';
+    app.question = 'How do I adjust the chain?';
+
+    app.askQuestion();
+    httpTestingController
+      .expectOne('http://localhost:5000/api/chat/ask')
+      .flush(
+        {
+          title: 'Vector database unavailable',
+          detail: 'Start the Docker engine and ChromaDB container, then retry.',
+          status: 503,
+        },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(
+      'Start the Docker engine and ChromaDB container, then retry.',
+    );
     expect(app.loading()).toBe(false);
   });
 

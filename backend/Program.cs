@@ -4,7 +4,17 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddScoped<IManualService, ManualService>();
+builder.Services.AddScoped<IRagService, RagService>();
 builder.Services.AddHttpClient<IEmbeddingService, OllamaEmbeddingService>((services, client) =>
+{
+    var configuration = services.GetRequiredService<IConfiguration>();
+    var ollamaUrl = configuration["Ollama:BaseUrl"] ?? "http://localhost:11434";
+    var timeoutSeconds = configuration.GetValue("Ollama:TimeoutSeconds", 300);
+
+    client.BaseAddress = new Uri($"{ollamaUrl.TrimEnd('/')}/");
+    client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+});
+builder.Services.AddHttpClient<IChatCompletionService, OllamaChatService>((services, client) =>
 {
     var configuration = services.GetRequiredService<IConfiguration>();
     var ollamaUrl = configuration["Ollama:BaseUrl"] ?? "http://localhost:11434";

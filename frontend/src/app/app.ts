@@ -139,8 +139,13 @@ export class App {
         this.answer.set(response);
         this.loading.set(false);
       },
-      error: () => {
-        this.errorMessage.set('Could not contact the API. Check that the backend is running.');
+      error: (error: HttpErrorResponse) => {
+        this.errorMessage.set(
+          this.getApiErrorMessage(
+            error,
+            'Could not get an answer. Check that the backend, Ollama, and ChromaDB are running.',
+          ),
+        );
         this.loading.set(false);
       },
     });

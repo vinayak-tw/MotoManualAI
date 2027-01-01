@@ -94,7 +94,7 @@ public class VectorController(
         try
         {
             var embeddings = await embeddingService.GenerateEmbeddingsAsync(
-                [request.Question],
+                [QuestionNormalizer.ForEmbedding(request.Question)],
                 cancellationToken);
             var results = await chromaService.QueryAsync(
                 embeddings[0],

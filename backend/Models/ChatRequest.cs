@@ -10,6 +10,6 @@ public class ChatRequest
     [Required]
     public string Model { get; init; } = string.Empty;
 
-    [Required]
+    [Required, MaxLength(2000)]
     public string Question { get; init; } = string.Empty;
 }

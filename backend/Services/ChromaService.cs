@@ -129,7 +129,8 @@ public sealed class ChromaService(
         catch (HttpRequestException exception)
         {
             throw new ChromaServiceException(
-                "Could not reach ChromaDB. Make sure it is running at the configured URL.",
+                $"Could not reach ChromaDB at {httpClient.BaseAddress}. " +
+                "Start the Docker engine and ChromaDB container, then retry.",
                 exception);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)

@@ -11,6 +11,17 @@ Content-Type: application/json
 
 ###
 
+POST {{MotoManualAI_HostAddress}}/api/chat/ask
+Content-Type: application/json
+
+{
+  "bike": "Honda",
+  "model": "CB350RS",
+  "question": "What is Anti lock breaking system?"
+}
+
+###
+
 POST {{MotoManualAI_HostAddress}}/api/manual/index
 Content-Type: application/json
 

@@ -2,29 +2,29 @@
 
 A small learning project for asking questions about a motorcycle using its owner manual. The application is built in phases to make the steps behind retrieval-augmented generation (RAG) easier to understand.
 
-## Current status: Phase 4
+## Current status: Phase 5
 
-The Angular page includes a collapsed developer toolbox for inspecting PDF chunks, generating embeddings with local Ollama, explicitly storing chunks in ChromaDB, and searching the top three chunks for a question filtered by bike and model. Chat questions still receive the Phase 1 hardcoded response; answer generation is not implemented.
+The Angular page includes a developer toolbox for inspecting, embedding, storing, and searching manual chunks. Chat now embeds a question, retrieves the top three chunks for the selected bike and model, applies a cosine-distance gate, and asks local Ollama to answer from the retrieved manual excerpts only. Unsupported questions receive the manual fallback response.
 
 ## Technology
 
 - Angular 22 with TypeScript and plain CSS
 - ASP.NET Core Web API on .NET 10
 - PdfPig 0.1.16 for PDF text extraction
-- Ollama with the `nomic-embed-text` embedding model
+- Ollama with `nomic-embed-text` for embeddings and `llama3.2` for grounded answer generation
 - ChromaDB 1.5.9 for local vector storage and similarity search
 
 PdfPig is used because the backend needs to extract text from individual PDF pages while retaining their page numbers. No PDF text extraction package was used in Phase 1.
 
 ## Prerequisites
 
-- .NET 10 SDK
-- Node.js supported by Angular 22: 22.22.3+, 24.15.0+, or 26+
-- npm
-- Ollama
-- Docker Engine (to run ChromaDB)
+- Git
+- .NET 10 SDK ([Windows/macOS installer](https://dotnet.microsoft.com/download/dotnet/10.0))
+- Node.js 24.15.0 or newer 24.x release and npm ([Node.js downloads](https://nodejs.org/en/download)); Angular 22 also supports Node.js 22.22.3+ and 26+
+- Ollama ([Windows/macOS downloads](https://ollama.com/download))
+- Docker Desktop ([Windows](https://docs.docker.com/desktop/setup/install/windows-install/) or [macOS](https://docs.docker.com/desktop/setup/install/mac-install/))
 
-Angular does not support odd-numbered Node.js releases such as Node 23. Ollama should have the `nomic-embed-text` model downloaded.
+Use a supported even-numbered Node.js release; Angular 22 does not support odd-numbered releases such as Node 23. npm is installed with Node.js.
 
 ## Project structure
 
@@ -32,61 +32,178 @@ Angular does not support odd-numbered Node.js releases such as Node 23. Ollama s
 MotoManualAI/
 ├── backend/       ASP.NET Core API and PDF processing
 ├── frontend/      Angular application
-├── manuals/       Place the manually supplied PDF here
+├── manuals/       Place your PDF manual here (manual PDFs are not included in Git)
+├── chroma_data/   Local ChromaDB data, created on first run
 └── README.md
 ```
 
-PDF files in `manuals/` are ignored by Git.
+PDF files in `manuals/` and local ChromaDB files in `chroma_data/` are ignored by Git.
 
-## Run locally
+## First-time setup (Windows and macOS)
 
-Place a text-based PDF manual in `manuals/`. Download the embedding model once:
+Follow these steps after cloning the repository. Run commands in PowerShell on Windows or Terminal on macOS unless a step specifies otherwise.
+
+### 1. Install and start the prerequisites
+
+Install Git, the .NET 10 SDK, a supported Node.js release, Ollama, and Docker Desktop from the links above. Start Docker Desktop and the Ollama application after installation. Open a new terminal so the installed commands are on `PATH`.
+
+Check that the tools are available:
+
+```text
+git --version
+dotnet --version
+node --version
+npm --version
+docker --version
+ollama --version
+```
+
+### 2. Clone the repository
+
+```bash
+git clone https://github.com/vinayak-tw/MotoManualAI.git
+cd MotoManualAI
+```
+
+These commands work in both macOS Terminal and Windows PowerShell.
+
+### 3. Add a manual PDF
+
+Manual PDFs are intentionally not committed to the repository. Copy a text-based PDF into the repository's `manuals/` folder. For the pre-filled toolbox example, name it `cb350rs.pdf`. In the UI, select **Honda** and **CB350RS**. If your PDF has another filename, enter that filename in the toolbox.
+
+The backend does not index a PDF automatically. You will explicitly store it in step 8. Scanned/image-only PDFs are not supported because OCR is not implemented.
+
+### 4. Download the Ollama models
+
+With Ollama running, download the embedding model and chat model once:
 
 ```bash
 ollama pull nomic-embed-text
+ollama pull llama3.2
+ollama list
 ```
 
-Start ChromaDB in Docker from the repository root. The `chroma_data` folder keeps the indexed collection when the container stops:
+If the Ollama application is not running the local service, start it in its own terminal with `ollama serve` and leave that terminal open.
+
+### 5. Start ChromaDB
+
+Make sure Docker Desktop says its engine is running. Run the command for your shell **from the repository root**. It creates the ignored `chroma_data/` folder and keeps Chroma's database files there.
+
+**macOS Terminal:**
 
 ```bash
 mkdir -p chroma_data
-docker run -d --name moto-manual-chroma \
+docker run -d --name moto-manual-chroma --restart unless-stopped \
   -p 8000:8000 \
-  -v "$(pwd)/chroma_data:/data" \
+  -v "$PWD/chroma_data:/data" \
   chromadb/chroma:1.5.9
 ```
 
-Ollama must be running at `http://localhost:11434`. If it is not already running through the Ollama application, start it in a terminal:
+**Windows PowerShell:**
 
-```bash
-ollama serve
+```powershell
+New-Item -ItemType Directory -Force .\chroma_data | Out-Null
+$chromaDataPath = (Resolve-Path .\chroma_data).Path
+docker run -d --name moto-manual-chroma --restart unless-stopped -p 8000:8000 -v "${chromaDataPath}:/data" chromadb/chroma:1.5.9
 ```
 
-Then, in another terminal, start the API from the repository root:
+The container is configured to restart when Docker starts. If it already exists but is stopped, start it instead of running the creation command again:
+
+```bash
+docker start moto-manual-chroma
+```
+
+Confirm Chroma is responding before starting the API:
+
+```bash
+curl http://localhost:8000/api/v2/heartbeat
+```
+
+In Windows PowerShell, use `Invoke-RestMethod http://localhost:8000/api/v2/heartbeat` or `curl.exe` (PowerShell's `curl` may be an alias). If the API reports **Could not reach ChromaDB**, check that Docker Desktop and this container are running.
+
+### 6. Start the .NET backend
+
+Open a terminal at the repository root and run:
+
+**macOS Terminal:**
 
 ```bash
 cd backend
 dotnet run --urls http://localhost:5000
 ```
 
-In a second terminal, start Angular:
+**Windows PowerShell:**
+
+```powershell
+Set-Location .\backend
+dotnet run --urls http://localhost:5000
+```
+
+Leave this terminal running. The first build may take longer while .NET restores the backend dependency.
+
+### 7. Start the Angular frontend
+
+Open a **second terminal** at the repository root:
+
+**macOS Terminal:**
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm start
 ```
 
-Open <http://localhost:4200>. The API allows development requests from that Angular origin.
+**Windows PowerShell:**
 
-Expand **Developer toolbox: inspect PDF chunks**, select a bike and model above it, and enter the PDF filename. The Honda CB350RS manual filename is pre-filled as `cb350rs.pdf`.
+```powershell
+Set-Location .\frontend
+npm ci
+npm start
+```
 
-- Choose **Index and inspect chunks** to extract and display chunks without Ollama.
-- Enter a sample question and choose **Generate embeddings** to send every chunk and that question to Ollama. The toolbox shows each vector's dimension count and first five values.
-- Choose **Store chunks in ChromaDB** to extract the PDF, generate embeddings, and upsert the chunks. Stable chunk IDs make repeated indexing update existing IDs instead of creating duplicates.
-- Choose **Search top 3 chunks** to embed the sample question and search only the selected bike and model. Each result shows its chunk text, manual, page, and cosine distance.
+Open <http://localhost:4200>. Keep both the backend and frontend terminals running. The API allows development requests from that Angular origin.
 
-The manual indexing, embedding preview, and ChromaDB storage buttons each process the PDF independently. Full vectors are not returned to Angular; stored vectors and chunk metadata live in ChromaDB.
+### 8. Index the manual, then ask a question
+
+In the UI:
+
+1. Select **Honda** and **CB350RS**.
+2. Expand **Developer toolbox: inspect PDF chunks**.
+3. Confirm the PDF filename (default: `cb350rs.pdf`).
+4. Click **Store chunks in ChromaDB** and wait for the success message. This extracts the PDF, creates embeddings, and stores chunks; repeating it updates the same chunk IDs.
+5. Ask a manual question in the main question box and click **Send**. Chat searches stored chunks and does not index the PDF again.
+
+On Windows PowerShell, you can perform the store and ask steps directly:
+
+```powershell
+$storeBody = @{
+  manualFileName = "cb350rs.pdf"
+  bike = "Honda"
+  model = "CB350RS"
+} | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "http://localhost:5000/api/vector/store" -ContentType "application/json" -Body $storeBody
+
+$questionBody = @{
+  bike = "Honda"
+  model = "CB350RS"
+  question = "How do I adjust the chain?"
+} | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "http://localhost:5000/api/chat/ask" -ContentType "application/json" -Body $questionBody
+```
+
+For macOS or other shells with `curl`, the equivalent requests are:
+
+```bash
+curl -X POST http://localhost:5000/api/vector/store \
+  -H "Content-Type: application/json" \
+  -d '{"manualFileName":"cb350rs.pdf","bike":"Honda","model":"CB350RS"}'
+
+curl -X POST http://localhost:5000/api/chat/ask \
+  -H "Content-Type: application/json" \
+  -d '{"bike":"Honda","model":"CB350RS","question":"How do I adjust the chain?"}'
+```
+
+The developer toolbox can also inspect chunks, preview embeddings, or search the top matches and their cosine distances. Full embedding vectors are not returned to Angular.
 
 ## Index and inspect a PDF
 
@@ -116,7 +233,7 @@ The response includes the embedding model name, the vector dimension count and f
 
 The vector dimension count is the number of numeric values returned for a text. Together, those values are the model's numeric representation of the text; individual dimensions do not correspond to named concepts that we can interpret directly.
 
-The Ollama URL, model name, and HTTP timeout are configured in `backend/appsettings.json` under `Ollama`.
+The Ollama URL, embedding model, chat model, and HTTP timeout are configured in `backend/appsettings.json` under `Ollama`.
 
 If the file is missing, the API returns `404`. A PDF with no extractable text returns `422`; scanned PDFs are not supported because OCR is outside this phase. The file name must refer to a PDF directly inside `manuals/`, not a path.
 
@@ -140,7 +257,30 @@ curl -X POST http://localhost:5000/api/vector/search \
 
 The response contains at most three results (`Chroma:TopK`), each with its stable chunk ID, manual filename, page, text, and distance. Bike and model are exact metadata filters, so a search for an unsupported or differently named model cannot return another model's chunks.
 
-The collection uses cosine distance. A lower distance means a closer vector match; it is **not** a confidence score and does not prove that a chunk answers the question. No relevance threshold or LLM answer generation is implemented in this phase.
+The collection uses cosine distance. A lower distance means a closer vector match; it is **not** a confidence score and does not by itself prove that a chunk answers the question.
+
+## Ask a manual-grounded question
+
+The chat endpoint uses the same selected-bike/model filter, retrieves up to three chunks, and only sends chunks within the configured maximum cosine distance to the chat model. Before embedding, both chat and toolbox vector search correct the common motorcycle-term typo “anti lock breaking” to “anti-lock braking”; the original question is still sent to the answer model. The prompt instructs the model to use only the manual excerpts, not guess, return the fallback when the evidence is insufficient, and cite only supplied page numbers. The API checks that cited pages came from the retrieved context.
+
+```bash
+curl -X POST http://localhost:5000/api/chat/ask \
+  -H "Content-Type: application/json" \
+  -d '{"bike":"Honda","model":"CB350RS","question":"How do I adjust the chain?"}'
+```
+
+For an answer supported by the manual, the response contains `found: true`, the answer, the manual filename, and source `pages`. If no chunks pass the distance gate or the model judges the context insufficient, it returns:
+
+```json
+{
+  "answer": "I couldn't find this information in the manual. Please write your query to us.",
+  "manual": null,
+  "pages": [],
+  "found": false
+}
+```
+
+Set `Rag:MaximumCosineDistance` in `backend/appsettings.json` to tune the pre-check. The default `0.35` allowed the CB350RS chain-adjustment query (top distances about `0.23–0.32`) and excluded the sample racing-helmet query (about `0.40–0.43`). This is a small sample calibration, not a universal relevance guarantee; the model must still verify that the text supports its answer. A value closer to zero is stricter.
 
 Configure ChromaDB's URL, tenant, database, collection name, top-K count, and timeout in `backend/appsettings.json` under `Chroma`. Stop and start the local container without removing its `chroma_data` bind-mounted files to preserve indexed data. To stop the container, run `docker stop moto-manual-chroma`; restart it with `docker start moto-manual-chroma`.
 
@@ -175,7 +315,7 @@ npm run build
 npm test -- --watch=false
 ```
 
-The Phase 1 chat endpoint remains available at `POST /api/chat/ask` and still returns a fixed demonstration response:
+The chat endpoint is now the Phase 5 RAG flow:
 
 ```bash
 curl -X POST http://localhost:5000/api/chat/ask \
@@ -222,13 +362,21 @@ flowchart LR
     QUERY --> RESULTS[Show matching chunks and cosine distances]
 ```
 
-Chat remains a separate Phase 1 flow:
+Phase 5 chat question-answer flow:
 
 ```mermaid
 flowchart LR
-    UI[Angular page] --> CHAT[POST /api/chat/ask]
-    CHAT --> FIXED[Hardcoded response]
-    FIXED --> UI
+    UI[Angular question] --> CHAT[POST /api/chat/ask]
+    CHAT --> EMBED[Embed question with nomic-embed-text]
+    EMBED --> QUERY[Top 3 Chroma matches filtered by bike/model]
+    QUERY --> GATE[Maximum cosine distance pre-check]
+    GATE -->|no candidates| FALLBACK[Manual fallback]
+    GATE -->|candidate chunks| PROMPT[llama3.2 with manual excerpts]
+    PROMPT --> CHECK[Check support and page citations]
+    CHECK -->|supported| ANSWER[Return answer, manual, and pages]
+    CHECK -->|unsupported| FALLBACK
+    ANSWER --> UI
+    FALLBACK --> UI
 ```
 
 ## Limitations
@@ -238,8 +386,7 @@ flowchart LR
 - The Phase 2 inspection endpoint returns chunks without saving them; the explicit Phase 4 store action persists them in ChromaDB.
 - Embedding preview vectors are not saved, but the separate Phase 4 store action persists vectors, chunk text, and metadata in ChromaDB.
 - The developer toolbox receives the full chunk response in browser memory even though it renders only 10 chunks at a time.
-- Chat does not use the PDF; its response remains hardcoded and must not be treated as motorcycle guidance.
-- ChromaDB search returns the nearest three chunks, but distance is not a relevance guarantee. Relevance checks and grounded answer generation are not implemented.
+- Similarity distance is a configurable pre-check, not a proof of relevance. The local LLM can still misunderstand manual text; verify safety-critical maintenance instructions against the original manual.
 - Docker deployment is not implemented.
 
-The next phase will add relevance checking and grounded answers from retrieved chunks using Ollama's chat model. It will not add Docker deployment.
+The next phase adds Docker Compose deployment and complete run/persistence documentation; this README currently documents the manually started local services.
