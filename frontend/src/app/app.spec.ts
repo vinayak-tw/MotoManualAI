@@ -112,4 +112,81 @@ describe('App', () => {
     expect(fixture.nativeElement.textContent).toContain('Extracted test text 11');
     expect(app.indexingManual()).toBe(false);
   });
+
+  it('should show vector dimensions and previews for chunk and question embeddings', async () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.selectedBike = 'Honda';
+    app.selectedModel = 'CB350RS';
+
+    app.generateEmbeddings();
+
+    const request = httpTestingController.expectOne('http://localhost:5000/api/manual/embed');
+    expect(request.request.body).toEqual({
+      manualFileName: 'cb350rs.pdf',
+      bike: 'Honda',
+      model: 'CB350RS',
+      sampleQuestion: 'How do I adjust the chain?',
+    });
+    request.flush({
+      manual: 'cb350rs.pdf',
+      bike: 'Honda',
+      model: 'CB350RS',
+      embeddingModel: 'nomic-embed-text',
+      sampleQuestion: 'How do I adjust the chain?',
+      sampleQuestionVectorDimensions: 768,
+      sampleQuestionVectorPreview: [0.1, 0.2, 0.3, 0.4, 0.5],
+      totalChunks: 1,
+      chunks: [
+        {
+          id: 'cb350rs.pdf:page-1:chunk-0',
+          bike: 'Honda',
+          model: 'CB350RS',
+          manual: 'cb350rs.pdf',
+          page: 1,
+          text: 'Extracted manual text',
+          vectorDimensions: 768,
+          vectorPreview: [0.6, 0.7, 0.8, 0.9, 1],
+        },
+      ],
+    });
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Model: nomic-embed-text');
+    expect(fixture.nativeElement.textContent).toContain('Question vector: 768 dimensions');
+    expect(fixture.nativeElement.textContent).toContain('[0.1, 0.2, 0.3, 0.4, 0.5]');
+    expect(fixture.nativeElement.textContent).toContain('Vector: 768 dimensions');
+    expect(fixture.nativeElement.textContent).toContain('[0.6, 0.7, 0.8, 0.9, 1]');
+    expect(fixture.nativeElement.textContent).toContain('Extracted manual text');
+    expect(app.generatingEmbeddings()).toBe(false);
+  });
+
+  it('should show Ollama errors in the developer toolbox', async () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.selectedBike = 'Honda';
+    app.selectedModel = 'CB350RS';
+
+    app.generateEmbeddings();
+    httpTestingController
+      .expectOne('http://localhost:5000/api/manual/embed')
+      .flush(
+        {
+          title: 'Embedding service unavailable',
+          detail: "Check that the 'nomic-embed-text' model is installed.",
+          status: 503,
+        },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(
+      "Check that the 'nomic-embed-text' model is installed.",
+    );
+    expect(app.generatingEmbeddings()).toBe(false);
+  });
 });

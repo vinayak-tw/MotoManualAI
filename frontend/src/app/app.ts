@@ -5,6 +5,8 @@ import {
   ChatRequest,
   ChatResponse,
   ChatService,
+  ManualEmbeddingRequest,
+  ManualEmbeddingResponse,
   ManualIndexRequest,
   ManualIndexResponse,
 } from './chat.service';
@@ -26,6 +28,7 @@ export class App {
   selectedModel = '';
   question = '';
   manualFileName = 'cb350rs.pdf';
+  sampleQuestion = 'How do I adjust the chain?';
   readonly answer = signal<ChatResponse | null>(null);
   readonly loading = signal(false);
   validationMessage = '';
@@ -34,6 +37,10 @@ export class App {
   readonly indexingManual = signal(false);
   readonly manualIndexError = signal('');
   manualIndexValidationMessage = '';
+  readonly manualEmbeddingResult = signal<ManualEmbeddingResponse | null>(null);
+  readonly generatingEmbeddings = signal(false);
+  readonly manualEmbeddingError = signal('');
+  manualEmbeddingValidationMessage = '';
   readonly chunksPerPage = 10;
   chunkPage = 0;
 
@@ -62,6 +69,10 @@ export class App {
       (this.chunkPage + 1) * this.chunksPerPage,
       this.manualIndexResult()?.totalChunks ?? 0,
     );
+  }
+
+  getChunkEmbedding(chunkId: string) {
+    return this.manualEmbeddingResult()?.chunks.find((chunk) => chunk.id === chunkId);
   }
 
   onBikeChange(): void {
@@ -117,6 +128,8 @@ export class App {
   indexManual(): void {
     this.manualIndexValidationMessage = '';
     this.manualIndexError.set('');
+    this.manualEmbeddingValidationMessage = '';
+    this.manualEmbeddingError.set('');
 
     if (!this.selectedBike || !this.availableModels.includes(this.selectedModel)) {
       this.manualIndexValidationMessage = 'Select a bike and model above before indexing.';
@@ -136,6 +149,7 @@ export class App {
     };
 
     this.manualIndexResult.set(null);
+    this.manualEmbeddingResult.set(null);
     this.chunkPage = 0;
     this.indexingManual.set(true);
     this.chatService.indexManual(request).subscribe({
@@ -146,6 +160,64 @@ export class App {
       error: (error: HttpErrorResponse) => {
         this.manualIndexError.set(this.getManualIndexErrorMessage(error));
         this.indexingManual.set(false);
+      },
+    });
+  }
+
+  generateEmbeddings(): void {
+    this.manualEmbeddingValidationMessage = '';
+    this.manualEmbeddingError.set('');
+    this.manualIndexValidationMessage = '';
+    this.manualIndexError.set('');
+
+    if (!this.selectedBike || !this.availableModels.includes(this.selectedModel)) {
+      this.manualEmbeddingValidationMessage = 'Select a bike and model above before embedding.';
+      return;
+    }
+
+    const trimmedFileName = this.manualFileName.trim();
+    if (!trimmedFileName) {
+      this.manualEmbeddingValidationMessage = 'Enter the PDF file name from the manuals folder.';
+      return;
+    }
+
+    const trimmedSampleQuestion = this.sampleQuestion.trim();
+    if (!trimmedSampleQuestion) {
+      this.manualEmbeddingValidationMessage = 'Enter a sample question to embed.';
+      return;
+    }
+
+    const request: ManualEmbeddingRequest = {
+      manualFileName: trimmedFileName,
+      bike: this.selectedBike,
+      model: this.selectedModel,
+      sampleQuestion: trimmedSampleQuestion,
+    };
+
+    this.manualIndexResult.set(null);
+    this.manualEmbeddingResult.set(null);
+    this.chunkPage = 0;
+    this.generatingEmbeddings.set(true);
+    this.chatService.embedManual(request).subscribe({
+      next: (response) => {
+        this.manualIndexResult.set({
+          manual: response.manual,
+          bike: response.bike,
+          model: response.model,
+          totalChunks: response.totalChunks,
+          chunks: response.chunks,
+        });
+        this.manualEmbeddingResult.set(response);
+        this.generatingEmbeddings.set(false);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.manualEmbeddingError.set(
+          this.getApiErrorMessage(
+            error,
+            'Embedding generation failed. Check that Ollama and the embedding model are available.',
+          ),
+        );
+        this.generatingEmbeddings.set(false);
       },
     });
   }
@@ -162,10 +234,20 @@ export class App {
     this.manualIndexResult.set(null);
     this.manualIndexError.set('');
     this.manualIndexValidationMessage = '';
+    this.manualEmbeddingResult.set(null);
+    this.manualEmbeddingError.set('');
+    this.manualEmbeddingValidationMessage = '';
     this.chunkPage = 0;
   }
 
   private getManualIndexErrorMessage(error: HttpErrorResponse): string {
+    return this.getApiErrorMessage(
+      error,
+      'Manual indexing failed. Check that the backend is running and the PDF is in the manuals folder.',
+    );
+  }
+
+  private getApiErrorMessage(error: HttpErrorResponse, fallback: string): string {
     if (
       typeof error.error === 'object' &&
       error.error !== null &&
@@ -175,6 +257,6 @@ export class App {
       return error.error.detail;
     }
 
-    return `Manual indexing failed (HTTP ${error.status}). Check that the backend is running and the PDF is in the manuals folder.`;
+    return `${fallback} (HTTP ${error.status}).`;
   }
 }

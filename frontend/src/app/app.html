@@ -89,8 +89,28 @@
           [(ngModel)]="manualFileName"
         />
 
-        <button type="button" [disabled]="indexingManual()" (click)="indexManual()">
+        <button
+          type="button"
+          [disabled]="indexingManual() || generatingEmbeddings()"
+          (click)="indexManual()"
+        >
           {{ indexingManual() ? 'Indexing PDF...' : 'Index and inspect chunks' }}
+        </button>
+
+        <label for="sample-question">Sample question to embed</label>
+        <textarea
+          id="sample-question"
+          name="sampleQuestion"
+          [(ngModel)]="sampleQuestion"
+          rows="2"
+        ></textarea>
+
+        <button
+          type="button"
+          [disabled]="indexingManual() || generatingEmbeddings()"
+          (click)="generateEmbeddings()"
+        >
+          {{ generatingEmbeddings() ? 'Generating embeddings...' : 'Generate embeddings' }}
         </button>
 
         @if (manualIndexValidationMessage) {
@@ -105,9 +125,40 @@
           <p class="message error" role="alert">{{ manualIndexError() }}</p>
         }
 
+        @if (manualEmbeddingValidationMessage) {
+          <p class="message error" role="alert">{{ manualEmbeddingValidationMessage }}</p>
+        }
+
+        @if (generatingEmbeddings()) {
+          <p class="message" role="status">
+            Sending manual chunks and the sample question to local Ollama...
+          </p>
+        }
+
+        @if (manualEmbeddingError()) {
+          <p class="message error" role="alert">{{ manualEmbeddingError() }}</p>
+        }
+
+        @if (manualEmbeddingResult(); as embeddingResult) {
+          <section class="embedding-summary" aria-live="polite">
+            <h2>Embedding overview</h2>
+            <p>Model: {{ embeddingResult.embeddingModel }}</p>
+            <p>Sample question: {{ embeddingResult.sampleQuestion }}</p>
+            <p>
+              Question vector: {{ embeddingResult.sampleQuestionVectorDimensions }} dimensions.
+              Showing the first five values:
+            </p>
+            <code>[{{ embeddingResult.sampleQuestionVectorPreview.join(', ') }}]</code>
+            <p class="vector-explanation">
+              Each dimension is one number in the text's numeric representation. These vectors are
+              only previewed here; they are not saved.
+            </p>
+          </section>
+        }
+
         @if (manualIndexResult(); as indexedManual) {
           <section class="chunk-results" aria-live="polite">
-            <h2>Indexing result</h2>
+            <h2>Manual chunks</h2>
             <p>
               {{ indexedManual.manual }} · {{ indexedManual.bike }} {{ indexedManual.model }} ·
               {{ indexedManual.totalChunks }} chunk{{ indexedManual.totalChunks === 1 ? '' : 's' }}
@@ -126,6 +177,12 @@
                   <span>{{ chunk.text.length }} characters</span>
                 </div>
                 <pre>{{ chunk.text }}</pre>
+                @if (getChunkEmbedding(chunk.id); as chunkEmbedding) {
+                  <p class="vector-preview">
+                    Vector: {{ chunkEmbedding.vectorDimensions }} dimensions · first five values:
+                  </p>
+                  <code>[{{ chunkEmbedding.vectorPreview.join(', ') }}]</code>
+                }
               </article>
             }
 
