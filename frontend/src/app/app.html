@@ -19,7 +19,12 @@
       </select>
 
       <label for="model">Model</label>
-      <select id="model" name="model" [(ngModel)]="selectedModel">
+      <select
+        id="model"
+        name="model"
+        [(ngModel)]="selectedModel"
+        (ngModelChange)="onModelChange()"
+      >
         <option value="">Select a model</option>
         @for (model of availableModels; track model) {
           <option [value]="model">{{ model }}</option>
@@ -67,5 +72,85 @@
         }
       </section>
     }
+
+    <details class="developer-toolbox">
+      <summary>Developer toolbox: inspect PDF chunks</summary>
+      <div class="developer-content">
+        <p>
+          Index a PDF already in the backend's <code>manuals/</code> folder. Select a bike and
+          model above first.
+        </p>
+
+        <label for="manual-file-name">PDF file name</label>
+        <input
+          id="manual-file-name"
+          name="manualFileName"
+          type="text"
+          [(ngModel)]="manualFileName"
+        />
+
+        <button type="button" [disabled]="indexingManual()" (click)="indexManual()">
+          {{ indexingManual() ? 'Indexing PDF...' : 'Index and inspect chunks' }}
+        </button>
+
+        @if (manualIndexValidationMessage) {
+          <p class="message error" role="alert">{{ manualIndexValidationMessage }}</p>
+        }
+
+        @if (indexingManual()) {
+          <p class="message" role="status">Extracting pages and creating chunks...</p>
+        }
+
+        @if (manualIndexError()) {
+          <p class="message error" role="alert">{{ manualIndexError() }}</p>
+        }
+
+        @if (manualIndexResult(); as indexedManual) {
+          <section class="chunk-results" aria-live="polite">
+            <h2>Indexing result</h2>
+            <p>
+              {{ indexedManual.manual }} · {{ indexedManual.bike }} {{ indexedManual.model }} ·
+              {{ indexedManual.totalChunks }} chunk{{ indexedManual.totalChunks === 1 ? '' : 's' }}
+            </p>
+
+            <p class="chunk-range">
+              Showing chunks {{ firstVisibleChunkNumber }}–{{ lastVisibleChunkNumber }}
+              of {{ indexedManual.totalChunks }}
+            </p>
+
+            @for (chunk of visibleChunks; track chunk.id) {
+              <article class="chunk-card">
+                <div class="chunk-meta">
+                  <code>{{ chunk.id }}</code>
+                  <span>Page {{ chunk.page }}</span>
+                  <span>{{ chunk.text.length }} characters</span>
+                </div>
+                <pre>{{ chunk.text }}</pre>
+              </article>
+            }
+
+            @if (chunkPageCount > 1) {
+              <div class="chunk-pagination">
+                <button
+                  type="button"
+                  [disabled]="chunkPage === 0"
+                  (click)="previousChunkPage()"
+                >
+                  Previous
+                </button>
+                <span>Page {{ chunkPage + 1 }} of {{ chunkPageCount }}</span>
+                <button
+                  type="button"
+                  [disabled]="chunkPage >= chunkPageCount - 1"
+                  (click)="nextChunkPage()"
+                >
+                  Next
+                </button>
+              </div>
+            }
+          </section>
+        }
+      </div>
+    </details>
   </section>
 </main>

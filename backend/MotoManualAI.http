@@ -4,7 +4,18 @@ POST {{MotoManualAI_HostAddress}}/api/chat/ask
 Content-Type: application/json
 
 {
-  "bike": "KTM",
-  "model": "Duke 390",
+  "bike": "Honda",
+  "model": "CB350RS",
   "question": "How do I lubricate the chain?"
+}
+
+###
+
+POST {{MotoManualAI_HostAddress}}/api/manual/index
+Content-Type: application/json
+
+{
+  "manualFileName": "cb350rs.pdf",
+  "bike": "Honda",
+  "model": "CB350RS"
 }
