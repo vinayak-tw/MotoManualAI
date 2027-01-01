@@ -13,6 +13,15 @@ builder.Services.AddHttpClient<IEmbeddingService, OllamaEmbeddingService>((servi
     client.BaseAddress = new Uri($"{ollamaUrl.TrimEnd('/')}/");
     client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
 });
+builder.Services.AddHttpClient<IChromaService, ChromaService>((services, client) =>
+{
+    var configuration = services.GetRequiredService<IConfiguration>();
+    var chromaUrl = configuration["Chroma:BaseUrl"] ?? "http://localhost:8000";
+    var timeoutSeconds = configuration.GetValue("Chroma:TimeoutSeconds", 120);
+
+    client.BaseAddress = new Uri($"{chromaUrl.TrimEnd('/')}/");
+    client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+});
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AngularDevelopment", policy =>
