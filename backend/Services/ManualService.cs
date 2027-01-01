@@ -41,7 +41,9 @@ public sealed class ManualService : IManualService
                 ".pdf",
                 StringComparison.OrdinalIgnoreCase))
         {
-            throw new ArgumentException("Provide a PDF file name without a directory path.");
+            throw new ArgumentException(
+                "Provide a PDF file name without a directory path.",
+                nameof(request.ManualFileName));
         }
 
         var filePath = Path.Combine(_manualDirectory, request.ManualFileName);

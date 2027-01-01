@@ -188,6 +188,58 @@ button:disabled {
   color: #344054;
 }
 
+.vector-store-result,
+.vector-search-results {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  background: #f8f9fc;
+  border: 1px solid #e4e7ec;
+  border-radius: 0.5rem;
+}
+
+.vector-store-result h2,
+.vector-search-results h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.vector-store-result p,
+.vector-search-results > p {
+  margin: 0;
+  color: #475467;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.vector-store-result code {
+  overflow-wrap: anywhere;
+}
+
+.distance-note {
+  font-size: 0.8rem !important;
+}
+
+.search-result-card {
+  min-width: 0;
+  padding: 1rem;
+  background: #fff;
+  border: 1px solid #e4e7ec;
+  border-radius: 0.5rem;
+}
+
+.search-result-card pre {
+  max-height: 12rem;
+  margin: 0.75rem 0 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
 .chunk-card pre {
   max-height: 12rem;
   margin: 0.75rem 0 0;

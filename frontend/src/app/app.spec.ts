@@ -189,4 +189,90 @@ describe('App', () => {
     );
     expect(app.generatingEmbeddings()).toBe(false);
   });
+
+  it('should store the selected manual in ChromaDB', async () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.selectedBike = 'Honda';
+    app.selectedModel = 'CB350RS';
+
+    app.storeManual();
+
+    const request = httpTestingController.expectOne('http://localhost:5000/api/vector/store');
+    expect(request.request.body).toEqual({
+      manualFileName: 'cb350rs.pdf',
+      bike: 'Honda',
+      model: 'CB350RS',
+    });
+    request.flush({
+      manual: 'cb350rs.pdf',
+      bike: 'Honda',
+      model: 'CB350RS',
+      collection: 'moto_manual_chunks',
+      embeddingModel: 'nomic-embed-text',
+      chunksSubmitted: 169,
+    });
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Stored in ChromaDB');
+    expect(fixture.nativeElement.textContent).toContain('Submitted 169 chunks');
+    expect(app.storingManual()).toBe(false);
+  });
+
+  it('should search ChromaDB with the selected bike and show distance and source page', async () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.selectedBike = 'Honda';
+    app.selectedModel = 'CB350RS';
+
+    app.searchVectors();
+
+    const request = httpTestingController.expectOne('http://localhost:5000/api/vector/search');
+    expect(request.request.body).toEqual({
+      bike: 'Honda',
+      model: 'CB350RS',
+      question: 'How do I adjust the chain?',
+    });
+    request.flush({
+      bike: 'Honda',
+      model: 'CB350RS',
+      question: 'How do I adjust the chain?',
+      collection: 'moto_manual_chunks',
+      retrievedCount: 1,
+      results: [
+        {
+          id: 'cb350rs.pdf:page-32:chunk-0',
+          manual: 'cb350rs.pdf',
+          page: 32,
+          text: 'Adjust the chain slack according to the manual instructions.',
+          distance: 0.23,
+        },
+      ],
+    });
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Top matching chunks');
+    expect(fixture.nativeElement.textContent).toContain('Page 32');
+    expect(fixture.nativeElement.textContent).toContain('Distance: 0.2300');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Adjust the chain slack according to the manual instructions.',
+    );
+    expect(app.searchingVectors()).toBe(false);
+  });
+
+  it('should require a bike and model before searching ChromaDB', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.searchVectors();
+
+    expect(app.manualSearchValidationMessage).toBe(
+      'Select a bike and model above before searching.',
+    );
+    httpTestingController.expectNone('http://localhost:5000/api/vector/search');
+  });
 });

@@ -1,4 +1,5 @@
 import { Component, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import {
@@ -9,10 +10,13 @@ import {
   ManualEmbeddingResponse,
   ManualIndexRequest,
   ManualIndexResponse,
+  ManualSearchRequest,
+  ManualSearchResponse,
+  ManualStoreResponse,
 } from './chat.service';
 
 @Component({
-  imports: [FormsModule],
+  imports: [DecimalPipe, FormsModule],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
@@ -41,6 +45,14 @@ export class App {
   readonly generatingEmbeddings = signal(false);
   readonly manualEmbeddingError = signal('');
   manualEmbeddingValidationMessage = '';
+  readonly storingManual = signal(false);
+  readonly manualStoreResult = signal<ManualStoreResponse | null>(null);
+  readonly manualStoreError = signal('');
+  manualStoreValidationMessage = '';
+  readonly searchingVectors = signal(false);
+  readonly manualSearchResult = signal<ManualSearchResponse | null>(null);
+  readonly manualSearchError = signal('');
+  manualSearchValidationMessage = '';
   readonly chunksPerPage = 10;
   chunkPage = 0;
 
@@ -48,6 +60,15 @@ export class App {
 
   get availableModels(): string[] {
     return this.bikes.find((bike) => bike.name === this.selectedBike)?.models ?? [];
+  }
+
+  get manualActionsBusy(): boolean {
+    return (
+      this.indexingManual() ||
+      this.generatingEmbeddings() ||
+      this.storingManual() ||
+      this.searchingVectors()
+    );
   }
 
   get visibleChunks() {
@@ -130,6 +151,10 @@ export class App {
     this.manualIndexError.set('');
     this.manualEmbeddingValidationMessage = '';
     this.manualEmbeddingError.set('');
+    this.manualStoreValidationMessage = '';
+    this.manualStoreError.set('');
+    this.manualSearchValidationMessage = '';
+    this.manualSearchError.set('');
 
     if (!this.selectedBike || !this.availableModels.includes(this.selectedModel)) {
       this.manualIndexValidationMessage = 'Select a bike and model above before indexing.';
@@ -150,6 +175,8 @@ export class App {
 
     this.manualIndexResult.set(null);
     this.manualEmbeddingResult.set(null);
+    this.manualStoreResult.set(null);
+    this.manualSearchResult.set(null);
     this.chunkPage = 0;
     this.indexingManual.set(true);
     this.chatService.indexManual(request).subscribe({
@@ -169,6 +196,10 @@ export class App {
     this.manualEmbeddingError.set('');
     this.manualIndexValidationMessage = '';
     this.manualIndexError.set('');
+    this.manualStoreValidationMessage = '';
+    this.manualStoreError.set('');
+    this.manualSearchValidationMessage = '';
+    this.manualSearchError.set('');
 
     if (!this.selectedBike || !this.availableModels.includes(this.selectedModel)) {
       this.manualEmbeddingValidationMessage = 'Select a bike and model above before embedding.';
@@ -196,6 +227,8 @@ export class App {
 
     this.manualIndexResult.set(null);
     this.manualEmbeddingResult.set(null);
+    this.manualStoreResult.set(null);
+    this.manualSearchResult.set(null);
     this.chunkPage = 0;
     this.generatingEmbeddings.set(true);
     this.chatService.embedManual(request).subscribe({
@@ -222,6 +255,89 @@ export class App {
     });
   }
 
+  storeManual(): void {
+    this.manualStoreValidationMessage = '';
+    this.manualStoreError.set('');
+    this.manualSearchValidationMessage = '';
+    this.manualSearchError.set('');
+
+    if (!this.selectedBike || !this.availableModels.includes(this.selectedModel)) {
+      this.manualStoreValidationMessage = 'Select a bike and model above before storing.';
+      return;
+    }
+
+    const trimmedFileName = this.manualFileName.trim();
+    if (!trimmedFileName) {
+      this.manualStoreValidationMessage = 'Enter the PDF file name from the manuals folder.';
+      return;
+    }
+
+    const request: ManualIndexRequest = {
+      manualFileName: trimmedFileName,
+      bike: this.selectedBike,
+      model: this.selectedModel,
+    };
+
+    this.manualStoreResult.set(null);
+    this.manualSearchResult.set(null);
+    this.storingManual.set(true);
+    this.chatService.storeManual(request).subscribe({
+      next: (response) => {
+        this.manualStoreResult.set(response);
+        this.storingManual.set(false);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.manualStoreError.set(
+          this.getApiErrorMessage(
+            error,
+            'Could not store manual chunks. Check Ollama and ChromaDB are running.',
+          ),
+        );
+        this.storingManual.set(false);
+      },
+    });
+  }
+
+  searchVectors(): void {
+    this.manualSearchValidationMessage = '';
+    this.manualSearchError.set('');
+
+    if (!this.selectedBike || !this.availableModels.includes(this.selectedModel)) {
+      this.manualSearchValidationMessage = 'Select a bike and model above before searching.';
+      return;
+    }
+
+    const trimmedQuestion = this.sampleQuestion.trim();
+    if (!trimmedQuestion) {
+      this.manualSearchValidationMessage = 'Enter a question to search for.';
+      return;
+    }
+
+    const request: ManualSearchRequest = {
+      bike: this.selectedBike,
+      model: this.selectedModel,
+      question: trimmedQuestion,
+    };
+
+    this.manualSearchResult.set(null);
+    this.searchingVectors.set(true);
+    this.chatService.searchManual(request).subscribe({
+      next: (response) => {
+        this.manualSearchResult.set(response);
+        this.searchingVectors.set(false);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.manualSearchError.set(
+          this.getApiErrorMessage(
+            error,
+            'Could not search ChromaDB. Check Ollama and ChromaDB are running.',
+          ),
+        );
+        this.searchingVectors.set(false);
+      },
+    });
+  }
+
   previousChunkPage(): void {
     this.chunkPage = Math.max(0, this.chunkPage - 1);
   }
@@ -237,6 +353,12 @@ export class App {
     this.manualEmbeddingResult.set(null);
     this.manualEmbeddingError.set('');
     this.manualEmbeddingValidationMessage = '';
+    this.manualStoreResult.set(null);
+    this.manualStoreError.set('');
+    this.manualStoreValidationMessage = '';
+    this.manualSearchResult.set(null);
+    this.manualSearchError.set('');
+    this.manualSearchValidationMessage = '';
     this.chunkPage = 0;
   }
 

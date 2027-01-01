@@ -59,11 +59,45 @@ export interface ManualEmbeddingResponse {
   chunks: ManualChunkEmbedding[];
 }
 
+export interface ManualStoreResponse {
+  manual: string;
+  bike: string;
+  model: string;
+  collection: string;
+  embeddingModel: string;
+  chunksSubmitted: number;
+}
+
+export interface ManualSearchRequest {
+  bike: string;
+  model: string;
+  question: string;
+}
+
+export interface ManualSearchResult {
+  id: string;
+  manual: string;
+  page: number;
+  text: string;
+  distance: number;
+}
+
+export interface ManualSearchResponse {
+  bike: string;
+  model: string;
+  question: string;
+  collection: string;
+  retrievedCount: number;
+  results: ManualSearchResult[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class ChatService {
   private readonly chatEndpoint = 'http://localhost:5000/api/chat/ask';
   private readonly manualIndexEndpoint = 'http://localhost:5000/api/manual/index';
   private readonly manualEmbeddingEndpoint = 'http://localhost:5000/api/manual/embed';
+  private readonly vectorStoreEndpoint = 'http://localhost:5000/api/vector/store';
+  private readonly vectorSearchEndpoint = 'http://localhost:5000/api/vector/search';
 
   constructor(private readonly http: HttpClient) {}
 
@@ -77,5 +111,13 @@ export class ChatService {
 
   embedManual(request: ManualEmbeddingRequest): Observable<ManualEmbeddingResponse> {
     return this.http.post<ManualEmbeddingResponse>(this.manualEmbeddingEndpoint, request);
+  }
+
+  storeManual(request: ManualIndexRequest): Observable<ManualStoreResponse> {
+    return this.http.post<ManualStoreResponse>(this.vectorStoreEndpoint, request);
+  }
+
+  searchManual(request: ManualSearchRequest): Observable<ManualSearchResponse> {
+    return this.http.post<ManualSearchResponse>(this.vectorSearchEndpoint, request);
   }
 }

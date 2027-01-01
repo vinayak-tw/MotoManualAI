@@ -91,13 +91,13 @@
 
         <button
           type="button"
-          [disabled]="indexingManual() || generatingEmbeddings()"
+          [disabled]="manualActionsBusy"
           (click)="indexManual()"
         >
           {{ indexingManual() ? 'Indexing PDF...' : 'Index and inspect chunks' }}
         </button>
 
-        <label for="sample-question">Sample question to embed</label>
+        <label for="sample-question">Sample question to embed and search</label>
         <textarea
           id="sample-question"
           name="sampleQuestion"
@@ -107,10 +107,18 @@
 
         <button
           type="button"
-          [disabled]="indexingManual() || generatingEmbeddings()"
+          [disabled]="manualActionsBusy"
           (click)="generateEmbeddings()"
         >
           {{ generatingEmbeddings() ? 'Generating embeddings...' : 'Generate embeddings' }}
+        </button>
+
+        <button type="button" [disabled]="manualActionsBusy" (click)="storeManual()">
+          {{ storingManual() ? 'Storing chunks...' : 'Store chunks in ChromaDB' }}
+        </button>
+
+        <button type="button" [disabled]="manualActionsBusy" (click)="searchVectors()">
+          {{ searchingVectors() ? 'Searching ChromaDB...' : 'Search top 3 chunks' }}
         </button>
 
         @if (manualIndexValidationMessage) {
@@ -137,6 +145,74 @@
 
         @if (manualEmbeddingError()) {
           <p class="message error" role="alert">{{ manualEmbeddingError() }}</p>
+        }
+
+        @if (manualStoreValidationMessage) {
+          <p class="message error" role="alert">{{ manualStoreValidationMessage }}</p>
+        }
+
+        @if (storingManual()) {
+          <p class="message" role="status">
+            Extracting chunks, generating embeddings, and storing them in ChromaDB...
+          </p>
+        }
+
+        @if (manualStoreError()) {
+          <p class="message error" role="alert">{{ manualStoreError() }}</p>
+        }
+
+        @if (manualStoreResult(); as storeResult) {
+          <section class="vector-store-result" aria-live="polite">
+            <h2>Stored in ChromaDB</h2>
+            <p>
+              Submitted {{ storeResult.chunksSubmitted }} chunks from {{ storeResult.manual }} for
+              {{ storeResult.bike }} {{ storeResult.model }} to collection
+              <code>{{ storeResult.collection }}</code>.
+            </p>
+            <p>
+              Repeating this action updates matching chunk IDs instead of adding duplicate IDs.
+            </p>
+          </section>
+        }
+
+        @if (manualSearchValidationMessage) {
+          <p class="message error" role="alert">{{ manualSearchValidationMessage }}</p>
+        }
+
+        @if (searchingVectors()) {
+          <p class="message" role="status">
+            Embedding the question and searching chunks for {{ selectedBike }} {{ selectedModel }}...
+          </p>
+        }
+
+        @if (manualSearchError()) {
+          <p class="message error" role="alert">{{ manualSearchError() }}</p>
+        }
+
+        @if (manualSearchResult(); as searchResult) {
+          <section class="vector-search-results" aria-live="polite">
+            <h2>Top matching chunks</h2>
+            <p>
+              Search: “{{ searchResult.question }}” · {{ searchResult.bike }}
+              {{ searchResult.model }} · {{ searchResult.retrievedCount }} result(s)
+            </p>
+            <p class="distance-note">Distance is not a confidence score; lower means closer.</p>
+
+            @if (searchResult.results.length === 0) {
+              <p>No chunks matched this bike and model. Store the manual first.</p>
+            }
+
+            @for (result of searchResult.results; track result.id) {
+              <article class="search-result-card">
+                <div class="chunk-meta">
+                  <code>{{ result.id }}</code>
+                  <span>{{ result.manual }} · Page {{ result.page }}</span>
+                  <span>Distance: {{ result.distance | number: '1.4-4' }}</span>
+                </div>
+                <pre>{{ result.text }}</pre>
+              </article>
+            }
+          </section>
         }
 
         @if (manualEmbeddingResult(); as embeddingResult) {
